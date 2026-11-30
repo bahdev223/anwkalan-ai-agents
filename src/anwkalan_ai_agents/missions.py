@@ -196,6 +196,19 @@ class MissionStore:
             self._event(db,lease.mission_id,now,status)
             return status
 
+    def interrupt(self,lease,*,reason="execution_uncertain"):
+        """Record an uncertain outcome without replaying external actions."""
+        if reason not in {"execution_uncertain","execution_timeout","worker_stopped"}:
+            raise ValueError("Unapproved interruption code")
+        with self._tx() as db:
+            now=self.clock()
+            row=self._active(db,lease,now)
+            status="cancelled" if row["cancel_requested"] else "interrupted"
+            db.execute("""UPDATE missions SET status=?,error_code=?,owner=NULL,fence=NULL,lease_until=NULL
+                WHERE id=?""",(status,reason if status=="interrupted" else None,lease.mission_id))
+            self._event(db,lease.mission_id,now,status)
+            return status
+
     def cancel(self,*,tenant,mission_id):
         with self._tx() as db:
             now=self.clock()
