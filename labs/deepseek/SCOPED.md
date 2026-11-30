@@ -1,0 +1,3 @@
+# Scoped native tool experiment
+
+The adapter projects only granted tools from ScopedEngineTools. The synthetic context is frozen by the fixture, not supplied by the model. The model can supply only math expressions; all other tools reject extra arguments. The native smoke script exercises four tools, an attempted evidence override, and a call after budget exhaustion. This remains a laboratory stdio protocol implementation, not a production MCP service. Model outputs are scripted, no real inference. No network or host mounts in the execution container. Generic MCP resource tools are present but no resources are exposed. Context authentication, runtime cancellation, cumulative provider budget and official SDK production server remain pending.
