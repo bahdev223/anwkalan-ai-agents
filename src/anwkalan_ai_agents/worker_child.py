@@ -1,6 +1,7 @@
 """Trusted operator-selected harness factory, invoked in a disposable child."""
 import importlib
 import json
+import os
 import sys
 from dataclasses import asdict
 from .harnesses.base import AgentTask, HarnessResult, HarnessUnavailable
@@ -21,7 +22,15 @@ def main():
         harness=factory()
         if harness.name!=envelope["harness"] or not task.required_capabilities<=harness.capabilities:
             raise ValueError("Unsupported harness or capability")
-        result=harness.run(task)
+        circuit_path=os.environ.get("AGENTS_CIRCUIT_DB")
+        if circuit_path:
+            from .harnesses.circuit import CircuitBreaker
+            from .harnesses.router import HarnessRouter
+            router=HarnessRouter(breaker=CircuitBreaker(circuit_path))
+            router.register(harness)
+            result=router.run(harness.name,task)
+        else:
+            result=harness.run(task)
         if not isinstance(result,HarnessResult) or result.harness!=harness.name or result.finish_reason!="completed":
             raise ValueError("Incomplete result")
         output=asdict(result)

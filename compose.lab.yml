@@ -1,0 +1,49 @@
+# Offline synthetic integration only. No published ports or external network.
+x-base: &base
+  build:
+    context: .
+    dockerfile: Dockerfile.lab
+  environment: &environment
+    AGENTS_LAB_MODE: "1"
+    AGENTS_STATE_DIR: /state
+    AGENTS_MISSION_TENANT: synthetic-lab
+  volumes:
+    - agent-lab-state:/state
+  networks: [isolated]
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=64m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 64
+  mem_limit: 256m
+  cpus: 0.5
+  restart: "no"
+services:
+  api:
+    <<: *base
+    environment:
+      <<: *environment
+      AGENTS_MISSION_TOKEN: ${AGENTS_MISSION_TOKEN:?Set an isolated laboratory token}
+    command: [uvicorn, anwkalan_ai_agents.service_api:app, --host, "0.0.0.0", --port, "8000", --no-access-log]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  coordinator:
+    <<: *base
+    command: [python, -m, anwkalan_ai_agents.service, coordinator]
+  draft-worker:
+    <<: *base
+    init: true
+    command: [python, -m, anwkalan_ai_agents.service, lab_draft]
+  review-worker:
+    <<: *base
+    init: true
+    command: [python, -m, anwkalan_ai_agents.service, lab_review]
+volumes:
+  agent-lab-state:
+networks:
+  isolated:
+    internal: true
