@@ -1,8 +1,8 @@
 # Task-scoped educational tools — initial library
 
-Four tools use the actual deterministic Engine at reference revision 5d0303b6f3707f3f8eca7e3b9abc2047d768f07f. Engine is a separate optional deployment dependency; its package is not silently installed from PyPI. Install the reviewed pinned public checkout or supply its src directory in an isolated lab.
+Four tools use the actual deterministic Engine at reference revision a485d5cd1acb6bcfab455ad351cac45a7355c1fd. Engine is a separate optional deployment dependency; its package is not silently installed from PyPI. Install the reviewed pinned public checkout or supply its src directory in an isolated lab.
 
-- math.verify: bounded expression comparison for supported math only; false does not distinguish inequivalence from unsupported syntax. No official grade.
+- math.verify: bounded expression comparison in strict mode, with the historical text-equality fallback disabled; false does not distinguish inequivalence from unsupported syntax. No official grade.
 - pedagogy.decide: reads a trusted snapshot and ignores model-proposed evidence by rejecting all arguments.
 - mastery.calculate: previews effective attempt score and retention factor; not official mastery and not a calibrated probability.
 - kll.compile: compiles a preselected trusted source, returns a bounded summary and integrity digest, never publishes or verifies physical assets.

@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from .tool_registry import ToolRegistry, ToolSpec, ToolDenied
 
-ENGINE_REVISION = "5d0303b6f3707f3f8eca7e3b9abc2047d768f07f"
+ENGINE_REVISION = "a485d5cd1acb6bcfab455ad351cac45a7355c1fd"
 
 class EmptyInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -100,7 +100,7 @@ def build_engine_tools(context: ToolContext, *, max_calls: int = 6) -> ScopedEng
         return decide_next_action(decision.model_dump())
 
     def math_verify(data):
-        return {"equivalent": equivalent_math(data["left"], data["right"]),
+        return {"equivalent": equivalent_math(data["left"], data["right"], allow_text_fallback=False),
                 "scope": "supported_math_subset_v1", "official_grade": False}
 
     def mastery_preview(_):
