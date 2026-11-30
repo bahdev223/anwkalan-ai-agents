@@ -103,3 +103,37 @@ def test_failed_step_stops_workflow(store):
     s.finish(claim(s),error_code="provider_unavailable")
     assert s.reconcile(tenant="t",workflow_id=wid)=="failed"
     assert claim(s,"google_adk") is None
+
+def test_capability_order_idempotency(store):
+    s,_=store
+    p=plan()
+    p["steps"][0]["task"]["required_capabilities"]=["native_tools","draft_text"]
+    wid=s.submit_workflow(tenant="t",idempotency_key="caps",plan=p)
+    p["steps"][0]["task"]["required_capabilities"].reverse()
+    assert s.submit_workflow(tenant="t",idempotency_key="caps",plan=p)==wid
+    with s._db() as db:
+        import json
+        data=json.loads(db.execute("SELECT plan FROM workflows WHERE id=?",(wid,)).fetchone()["plan"])
+        assert data["steps"][0]["task"]["required_capabilities"]==["draft_text","native_tools"]
+
+def test_worker_end_to_end(tmp_path):
+    import os,sys
+    from pathlib import Path
+    from anwkalan_ai_agents.workers import WorkerManager
+    if os.name!="posix":pytest.skip("POSIX worker required")
+    s=WorkflowStore(tmp_path/"worker-workflow.db")
+    p=plan()
+    p["steps"][1]["harness"]="openai"
+    wid=s.submit_workflow(tenant="t",idempotency_key="worker",plan=p)
+    root=Path(__file__).resolve().parents[1]
+    worker=WorkerManager(s,owner="worker",commands={"openai":(sys.executable,"-m",
+        "anwkalan_ai_agents.worker_child","worker_lab_factory:build")},
+        child_env={"PYTHONPATH":os.pathsep.join([str(root/"src"),str(root/"tests/fixtures")])},
+        lease_seconds=3,timeout_seconds=5)
+    assert worker.run_once().status=="succeeded"
+    assert s.reconcile_pending()=={wid:"running"}
+    assert worker.run_once().status=="succeeded"
+    assert s.reconcile_pending()=={wid:"succeeded"}
+    assert worker.run_once() is None
+    result=s.get_workflow(tenant="t",workflow_id=wid)
+    assert all(step["result"]["verified"] is False for step in result["steps"])

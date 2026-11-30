@@ -64,7 +64,12 @@ class WorkflowStore(MissionStore):
         if type(ttl_seconds) is not int or not 1<=ttl_seconds<=86400:
             raise ValueError("Invalid workflow deadline")
         plan=WorkflowPlan.model_validate(plan).checked()
-        encoded=_encode(plan.model_dump(mode="json"),262144)
+        canonical=plan.model_dump(mode="json")
+        # A frozenset has process-dependent iteration order. Canonicalize it
+        # before hashing so restart/reordering cannot change idempotency.
+        for step in canonical["steps"]:
+            step["task"]["required_capabilities"]=sorted(step["task"]["required_capabilities"])
+        encoded=_encode(canonical,262144)
         digest=hashlib.sha256(_encode({"plan":json.loads(encoded),"ttl_seconds":ttl_seconds},
                                       263000).encode()).hexdigest()
         with self._tx() as db:
