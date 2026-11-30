@@ -1,0 +1,7 @@
+# OpenAI runner lab and shared run budget
+
+The optional OpenAI Agents SDK 0.26.1 adapter now drives the official Runner using an explicitly injected SDK Model and a fresh task-scoped tool bridge. No default provider is selected. A synthetic Model emits a function call, receives the true Engine decision and emits a final draft. The runner is non-streaming, with tracing disabled, no hosted tools, no saved session or handoffs, and store=False. Drafts remain unverified.
+
+RunLimits and RunBudget limit model calls, clamp per-request output tokens to the remaining output allocation, and reject missing/invalid usage and observed cumulative overages. Every response must account for one model request. The observed input cap is checked AFTER the response; this cannot guarantee a strict prepaid monetary cap. SDK transport retries or custom Model implementations are outside the wrapper's authority; a production client must separately disable retries and implement reliable metering. The async deadline cannot preempt blocking synchronous tool code; an isolated worker with an external process deadline is still required. No durable jobs, persistent mission states, real model calls or production integration in this phase.
+
+See https://openai.github.io/openai-agents-python/ref/run/ and https://openai.github.io/openai-agents-python/ref/models/interface/ . SDK tests are optional and require the pinned Engine reference and openai-lab extra.
