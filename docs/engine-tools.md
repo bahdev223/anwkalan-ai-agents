@@ -1,6 +1,6 @@
 # Task-scoped educational tools — initial library
 
-Four tools use the actual deterministic Engine at reference revision 851dfbac55d5ec18a9578b9185b036b156f10893. Engine is a separate optional deployment dependency; its package is not silently installed from PyPI. Install the reviewed pinned public checkout or supply its src directory in an isolated lab.
+Four tools use the actual deterministic Engine at reference revision b00eba1e04e8495a967f4653dec5e9380c59193c. Engine is a separate optional deployment dependency; its package is not silently installed from PyPI. Install the reviewed pinned public checkout or supply its src directory in an isolated lab.
 
 - math.verify: bounded expression comparison in strict mode, with the historical text-equality fallback disabled; false does not distinguish inequivalence from unsupported syntax. No official grade.
 - pedagogy.decide: reads a trusted snapshot and ignores model-proposed evidence by rejecting all arguments.
