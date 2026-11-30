@@ -13,8 +13,8 @@ from .base import AgentTask, HarnessResult, HarnessUnavailable
 
 SDK_VERSION = "0.2.2rc2"
 
-# Candidate patch: verify against the installed runtime's effective composition.
-# No security guarantee is inferred from this patch alone.
+# Verified against the effective composition of SDK 0.2.2rc2 in an offline lab.
+# This does not establish a general runtime security boundary.
 LAB_PATCH = """- id: persistent-bash
   disabled: true
 - id: persistent-pwsh
@@ -22,6 +22,10 @@ LAB_PATCH = """- id: persistent-bash
 - id: tool-fs
   disabled: true
 - id: session-log-deepseek
+  disabled: true
+- id: tool-working-directory
+  disabled: true
+- id: plugin-package-inventory-deepseek
   disabled: true
 """
 
