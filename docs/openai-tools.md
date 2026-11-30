@@ -1,0 +1,3 @@
+# OpenAI Agents SDK — optional tool projection
+
+The same task-scoped registry is projected into official SDK FunctionTool objects. Version 0.26.1 is pinned; published 2026-11-30. Reference https://openai.github.io/openai-agents-python/ref/tool/ and https://pypi.org/project/openai-agents/0.26.1/ . No OpenAI model, Runner, hosted tools, tracing or credentials are used by this adapter. Tests invoke actual FunctionTool callbacks locally with an injected scope. Budget and authorization are shared; no duplication of the Engine. Run only with trusted snapshots, no production data. A full native Runner workflow, explicit tracing policy, turn/token budget, cancellation and authenticated production integration remain separate tasks.
