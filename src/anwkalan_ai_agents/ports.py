@@ -1,10 +1,9 @@
-"""Initial provider boundary; no network access or credentials in the domain."""
+"""Narrow provider port matching the extracted synchronous implementation."""
 from typing import Protocol
+from .providers import Requete, Reponse, ProviderIndisponible
 
 class TextProvider(Protocol):
-    async def generate(self, prompt: str, *, timeout_seconds: float) -> str:
-        """Return generated text or raise a typed provider failure."""
-        ...
+    def est_disponible(self) -> bool: ...
+    def generer(self, requete: Requete) -> Reponse: ...
 
-class ProviderUnavailable(RuntimeError):
-    """The configured provider cannot complete a request."""
+ProviderUnavailable = ProviderIndisponible

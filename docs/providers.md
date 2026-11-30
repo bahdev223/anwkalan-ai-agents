@@ -1,0 +1,7 @@
+# Independent provider boundary
+
+Original `ai_gateway/providers.py` from backend revision `d9778aa2090621c48de2fb2cea6c844602c1b71a` copied unchanged (source blob `347c78a00bc1f0095ffe1335f92bce14d7b10500`). The adapters implement OpenAI-compatible text/vision and transcription, Gemini, Anthropic and a deterministic stub. This is the existing implementation, not a claim of live provider compatibility. Operator configuration is environment-based and the new gateway does not access Django, a credit ledger or learner data.
+
+The FastAPI service exposes authenticated internal text generation only. Its readiness checks configuration, not a live model. Missing providers yield unavailability; the stub is explicit and labelled llm_used=false. Do not use stub output as a verified assessment. The original adapter may forward upstream error details; the HTTP wrapper returns only a generic error. Do not log raw provider exceptions or request bodies. Configure only trusted provider endpoints; HTTPS alone is not an allowlist. Egress controls and bounded request/concurrency limits are required before deployment. No automatic retries of potentially billed requests.
+
+Existing ORM routing, credits, permissions, context broker, private prompt policies, autonomous workflow orchestration, durable job state and voice tools remain private/pending extraction. The trusted caller must enforce authorization, minimization, metering, idempotency and pedagogical constraints. No provider calls have been made in production; mocked/offline tests do not prove live API compatibility.
