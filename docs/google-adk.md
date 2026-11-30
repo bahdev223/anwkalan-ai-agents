@@ -1,0 +1,5 @@
+# Google ADK native lab
+
+Pinned Google ADK 2.15.1, with a caller-injected BaseLlm, InMemoryRunner and BaseTool projections of the shared ScopedToolBridge. SDK remains optional. A scripted model supplies a tool call and final text; the actual Engine supplies the decision. No Gemini API calls, cloud resources, credentials, hosted tools or durable student history. Run with no egress, OTEL_SDK_DISABLED=true and an external process timeout in a disposable worker. No claims about production telemetry settings; deployment must separately disable exporters and validate provider data handling.
+
+The shared RunBudget limits turns and observed usage. Total minus prompt tokens is conservatively counted as output, including reasoning tokens. Missing usage, incomplete turns and parallel function calls are rejected. The transport and provider still require independent limits; an observed budget is not a prepaid cost guarantee. Drafts are unverified. ADK 2.15.1 reference: https://pypi.org/project/google-adk/2.15.1/ and https://github.com/google/adk-python/tree/v2.15.1 .

@@ -12,6 +12,7 @@ dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1"]
 test = ["pytest>=8,<10", "httpx>=0.27,<1"]
 deepseek-lab = ["deepseek-harness-sdk==0.2.2rc2"]
 openai-lab = ["openai-agents==0.26.1"]
+google-adk-lab = ["google-adk==2.15.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
