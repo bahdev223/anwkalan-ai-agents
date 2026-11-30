@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from .tool_registry import ToolRegistry, ToolSpec, ToolDenied
 
-ENGINE_REVISION = "a485d5cd1acb6bcfab455ad351cac45a7355c1fd"
+ENGINE_REVISION = "851dfbac55d5ec18a9578b9185b036b156f10893"
 
 class EmptyInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
