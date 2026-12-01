@@ -1,0 +1,53 @@
+name: Native offline integration
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: native-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ENGINE_REVISION: b00eba1e04e8495a967f4653dec5e9380c59193c
+      IMAGE: anw-native-ci:${{ github.sha }}
+    steps:
+      - name: Fetch exact public revisions without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir agents engine
+          git -C agents init -q
+          git -C agents fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          git -C agents checkout -q --detach FETCH_HEAD
+          test "$(git -C agents rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C engine init -q
+          git -C engine fetch --depth=1 https://github.com/bahdev223/anwkalan-engine.git "$ENGINE_REVISION"
+          git -C engine checkout -q --detach FETCH_HEAD
+          test "$(git -C engine rev-parse HEAD)" = "$ENGINE_REVISION"
+      - name: Build native laboratory image
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 420 docker build -f agents/Dockerfile.native-lab -t "$IMAGE" agents
+      - name: Full regression suite with pinned Engine and all three SDKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180 docker run --rm --network none --read-only \
+            --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 128 --memory 1800m --cpus 1.5 \
+            -v "$PWD/engine:/engine:ro" -e PYTHONPATH=/engine/src \
+            -e ANW_ENGINE_FIXTURES=/engine/specifications/kll "$IMAGE" \
+            python -m pytest -q -p no:cacheprovider
+      - name: Three native runtimes in one durable workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180 docker run --rm --network none --read-only \
+            --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 128 --memory 1800m --cpus 1.5 \
+            -v "$PWD/engine:/engine:ro" -e PYTHONPATH=/engine/src "$IMAGE"
