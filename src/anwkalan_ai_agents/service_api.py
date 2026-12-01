@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .harnesses.base import AgentTask
 from .harnesses.circuit import CircuitBreaker
 from .missions import MissionConflict
-from .service import configuration, open_store, LAB_ROUTES
+from .service import configuration, open_store, LAB_ROUTES, routes, NATIVE_ROUTES
 from .workflows import WorkflowPlan
 
 app=FastAPI(title="ANW KALAN Agent Operations — offline laboratory",docs_url=None,redoc_url=None,openapi_url=None)
@@ -17,7 +17,7 @@ app=FastAPI(title="ANW KALAN Agent Operations — offline laboratory",docs_url=N
 class MissionRequest(BaseModel):
     model_config=ConfigDict(extra="forbid")
     idempotency_key:str=Field(min_length=1,max_length=128)
-    harness:Literal["lab_draft","lab_review"]
+    harness:str=Field(min_length=1,max_length=128)
     task:AgentTask
     delay_seconds:int=Field(default=0,ge=0,le=86399,strict=True)
     ttl_seconds:int=Field(default=3600,ge=1,le=86400,strict=True)
@@ -41,10 +41,12 @@ def auth(x_service_token:Annotated[str|None,Header()]=None):
 def store():
     return open_store()
 
-def safe_task(task):
+def safe_task(task,harness):
+    if harness not in routes():
+        raise HTTPException(422,"Unknown laboratory route")
     if task.autonomy_check or not task.assistance_allowed:
         raise HTTPException(403,"Assistance forbidden")
-    if not task.required_capabilities<=frozenset({"draft_text"}):
+    if not task.required_capabilities<=frozenset({"draft_text","native_tools"} if harness in NATIVE_ROUTES else {"draft_text"}):
         raise HTTPException(422,"Unsupported laboratory capability")
     data=task.model_dump(mode="json")
     data["required_capabilities"]=sorted(data["required_capabilities"])
@@ -89,7 +91,7 @@ def ready():
 
 @app.post("/v1/internal/missions",status_code=202)
 def create_mission(request:MissionRequest,tenant=Depends(auth)):
-    payload=safe_task(request.task)
+    payload=safe_task(request.task,request.harness)
     mid=call(store().submit,tenant=tenant,idempotency_key=request.idempotency_key,
              harness=request.harness,payload=payload,delay_seconds=request.delay_seconds,
              ttl_seconds=request.ttl_seconds)
@@ -106,9 +108,9 @@ def cancel_mission(mission_id:str,tenant=Depends(auth)):
 @app.post("/v1/internal/workflows",status_code=202)
 def create_workflow(request:WorkflowRequest,tenant=Depends(auth)):
     for step in request.plan.steps:
-        if step.harness not in LAB_ROUTES:
+        if step.harness not in routes():
             raise HTTPException(422,"Unknown laboratory route")
-        safe_task(step.task)
+        safe_task(step.task,step.harness)
     wid=call(store().submit_workflow,tenant=tenant,idempotency_key=request.idempotency_key,
              plan=request.plan,ttl_seconds=request.ttl_seconds)
     return {"workflow_id":wid}
@@ -130,6 +132,6 @@ def circuits(tenant=Depends(auth)):
     try:
         state,_=configuration()
         breaker=CircuitBreaker(state/"circuit.db")
-        return {route:breaker.snapshot(route) for route in LAB_ROUTES}
+        return {route:breaker.snapshot(route) for route in routes()}
     except Exception:
         raise HTTPException(503,"Circuit state unavailable") from None

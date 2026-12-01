@@ -12,6 +12,11 @@ from .workers import WorkerManager
 
 LAB_ROUTES = {"lab_draft":"build_draft","lab_review":"build_review"}
 
+NATIVE_ROUTES={"openai":"build_openai","google_adk":"build_google","deepseek":"build_deepseek"}
+
+def routes():
+    return LAB_ROUTES | (NATIVE_ROUTES if os.environ.get("AGENTS_NATIVE_LAB")=="1" else {})
+
 class ServiceStore(WorkflowStore, AgentTelemetry):
     """Cooperative initialization creates workflow, mission and receipt tables."""
 
@@ -40,14 +45,18 @@ def run_loop(role, stop):
             memory.purge_expired()
             stop.wait(0.5)
         return
-    if role not in LAB_ROUTES:
+    if role not in routes():
         raise ValueError("Unknown service role")
     breaker=CircuitBreaker(state/"circuit.db")
+    native=role in NATIVE_ROUTES
+    factory_module="native_lab" if native else "lab_factory"
     command=(sys.executable,"-m","anwkalan_ai_agents.worker_child",
-             "anwkalan_ai_agents.lab_factory:"+LAB_ROUTES[role])
+             "anwkalan_ai_agents."+factory_module+":"+routes()[role])
     worker=WorkerManager(store,owner=role+":"+str(os.getpid()),
-        commands={role:command}, child_env={"AGENTS_CIRCUIT_DB":breaker.path},
-        timeout_seconds=15,lease_seconds=15)
+        commands={role:command}, child_env={"AGENTS_CIRCUIT_DB":breaker.path,
+            "AGENTS_NATIVE_LAB":"1" if native else "0","AGENTS_LAB_STATE":str(state),
+            "AGENTS_LAB_TENANT":configuration()[1],"OTEL_SDK_DISABLED":"true","OPENAI_AGENTS_DISABLE_TRACING":"1"},
+        timeout_seconds=45 if native else 15,lease_seconds=15)
     while not stop.is_set():
         outcome=worker.run_once(stop)
         if outcome is None:

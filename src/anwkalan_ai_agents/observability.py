@@ -82,6 +82,29 @@ class AgentTelemetry(MissionStore):
                 (mission_id,self.clock(),*receipt))
             return True
 
+    def finish_with_usage(self,lease,*,result,usage):
+        """Atomically persist the fenced terminal draft and synthetic usage."""
+        from .missions import _encode
+        encoded=_encode(result,65536)
+        if (set(usage)!={"source","model_calls","input_tokens","output_tokens"}
+            or usage["source"]!="synthetic" or any(type(usage[k]) is not int or not 0<=usage[k]<=1000000
+                for k in ("model_calls","input_tokens","output_tokens"))):
+            raise ValueError("Invalid synthetic usage")
+        with self._tx() as db:
+            now=self.clock()
+            row=self._active(db,lease,now)
+            status="cancelled" if row["cancel_requested"] else "succeeded"
+            db.execute("""UPDATE missions SET status=?,result=?,error_code=NULL,owner=NULL,
+                fence=NULL,lease_until=NULL WHERE id=?""",
+                (status,encoded if status=="succeeded" else None,lease.mission_id))
+            self._event(db,lease.mission_id,now,status)
+            claimed=db.execute("SELECT MIN(at) FROM events WHERE mission_id=? AND kind='claimed'",(lease.mission_id,)).fetchone()[0]
+            db.execute("""INSERT INTO agent_run_receipts(mission_id,recorded,source,model_calls,input_tokens,
+                output_tokens,duration_ms) VALUES(?,?,?,?,?,?,?)""",(lease.mission_id,now,usage["source"],
+                usage["model_calls"],usage["input_tokens"],usage["output_tokens"],
+                max(0,round((now-claimed)*1000))))
+            return status
+
     def summary(self,*,tenant,start,end,harness=None):
         """Cohort of missions submitted in the requested [start,end) window.
 
@@ -111,7 +134,8 @@ class AgentTelemetry(MissionStore):
             group=result.setdefault(name,{"statuses":dict.fromkeys(STATUSES,0),
                 "errors":{},"duration_count":0,"duration_sum_ms":0,
                 "reported_runs":0,"synthetic_runs":0,"unknown_usage_runs":0,
-                "reported_model_calls":0,"reported_input_tokens":0,"reported_output_tokens":0})
+                "reported_model_calls":0,"reported_input_tokens":0,"reported_output_tokens":0,
+                "synthetic_model_calls":0,"synthetic_input_tokens":0,"synthetic_output_tokens":0})
             group["statuses"][row["status"]]+=1
             if row["error_code"]:
                 code=row["error_code"]
@@ -126,6 +150,8 @@ class AgentTelemetry(MissionStore):
                     group["reported_"+field]+=row[field]
             elif row["source"]=="synthetic":
                 group["synthetic_runs"]+=1
+                for field in ("model_calls","input_tokens","output_tokens"):
+                    group["synthetic_"+field]+=row[field]
             elif row["status"] in OUTCOMES:
                 group["unknown_usage_runs"]+=1
         for group in result.values():

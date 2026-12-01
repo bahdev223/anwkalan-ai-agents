@@ -50,9 +50,13 @@ class WorkerManager:
             pass
         process.wait(timeout=5)
 
-    def _finish(self,lease,**kwargs):
+    def _finish(self,lease,usage=None,**kwargs):
         try:
-            return WorkerOutcome(lease.mission_id,self.store.finish(lease,**kwargs))
+            if usage is not None and hasattr(self.store,"finish_with_usage"):
+                status=self.store.finish_with_usage(lease,usage=usage,**kwargs)
+            else:
+                status=self.store.finish(lease,**kwargs)
+            return WorkerOutcome(lease.mission_id,status)
         except LeaseLost:
             self.store.reap()
             return WorkerOutcome(lease.mission_id,"lease_lost")
@@ -74,7 +78,7 @@ class WorkerManager:
             if code not in {"execution_failed","invalid_task","provider_unavailable","budget_exceeded"}:
                 raise ValueError("Invalid failure")
             return {"error_code":code}
-        if data.get("ok") is not True or set(data)!={"ok","result"}:
+        if data.get("ok") is not True or set(data) not in ({"ok","result"},{"ok","result","usage"}):
             raise ValueError("Invalid protocol")
         r=data["result"]
         if not isinstance(r,dict) or set(r)!={"harness","model","draft","finish_reason","verified"}:
@@ -84,7 +88,15 @@ class WorkerManager:
             or not isinstance(r["draft"],str) or not r["draft"].strip()
             or len(r["draft"])>16000):
             raise ValueError("Invalid draft")
-        return {"result":r}
+        outcome={"result":r}
+        if "usage" in data:
+            u=data["usage"]
+            if (not isinstance(u,dict) or set(u)!={"source","model_calls","input_tokens","output_tokens"}
+                or u["source"]!="synthetic"
+                or any(type(u[k]) is not int or not 0<=u[k]<=1000000 for k in ("model_calls","input_tokens","output_tokens"))):
+                raise ValueError("Invalid synthetic usage")
+            outcome["usage"]=u
+        return outcome
 
     def run_once(self,stop:Event|None=None):
         if stop is not None and stop.is_set():

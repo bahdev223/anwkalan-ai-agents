@@ -36,7 +36,11 @@ def main():
         output=asdict(result)
         # Even trusted adapters return drafts, never an official validation.
         output["verified"]=False
-        print(json.dumps({"ok":True,"result":output},ensure_ascii=False),flush=True)
+        envelope={"ok":True,"result":output}
+        usage=getattr(harness,"usage",None)
+        if usage is not None:
+            envelope["usage"]=usage
+        print(json.dumps(envelope,ensure_ascii=False),flush=True)
     except HarnessUnavailable:
         print(json.dumps({"ok":False,"error_code":"provider_unavailable"}),flush=True)
     except Exception:

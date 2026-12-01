@@ -56,11 +56,12 @@ class GoogleADKHarness:
     capabilities = frozenset({"draft_text","native_tools"})
 
     def __init__(self, model_factory, scope_factory, *, model_label: str,
-                 limits: RunLimits = RunLimits()):
+                 limits: RunLimits = RunLimits(), usage_observer=None):
         self._model_factory = model_factory
         self._scope_factory = scope_factory
         self.model_label = model_label
         self.limits = limits
+        self._usage_observer = usage_observer
 
     async def run_async(self, task: AgentTask) -> HarnessResult:
         if task.autonomy_check or not task.assistance_allowed:
@@ -127,6 +128,8 @@ class GoogleADKHarness:
             draft = await asyncio.wait_for(execute(),timeout=self.limits.timeout_seconds)
             if not isinstance(draft,str) or not draft.strip() or len(draft)>16000:
                 raise HarnessUnavailable("Invalid draft")
+            if self._usage_observer is not None:
+                self._usage_observer(budget.calls,budget.input_tokens,budget.output_tokens)
             return HarnessResult(self.name,self.model_label,draft,"completed",verified=False)
         except asyncio.CancelledError:
             raise
