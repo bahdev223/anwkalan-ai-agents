@@ -1,0 +1,18 @@
+# Dedicated offline SDK images. No live provider access.
+FROM python:3.13-slim AS base
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src/ src/
+RUN pip install --no-cache-dir . && useradd --uid 10001 --create-home service && mkdir /state && chown service:service /state && chmod 700 /state
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp OTEL_SDK_DISABLED=true OPENAI_AGENTS_DISABLE_TRACING=1
+FROM base AS control
+USER service
+FROM base AS openai
+RUN pip install --no-cache-dir ".[openai-lab]" "jsonschema>=4.23,<5"
+USER service
+FROM base AS google
+RUN pip install --no-cache-dir ".[google-adk-lab]" "jsonschema>=4.23,<5"
+USER service
+FROM base AS deepseek
+RUN pip install --no-cache-dir ".[deepseek-lab]" "jsonschema>=4.23,<5"
+USER service

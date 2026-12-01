@@ -51,3 +51,8 @@ jobs:
             --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m --cap-drop ALL \
             --security-opt no-new-privileges --pids-limit 128 --memory 1800m --cpus 1.5 \
             -v "$PWD/engine:/engine:ro" -e PYTHONPATH=/engine/src "$IMAGE"
+      - name: Dedicated native containers and restart isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANW_ENGINE_CHECKOUT="$PWD/engine" python agents/labs/compose_native_smoke.py

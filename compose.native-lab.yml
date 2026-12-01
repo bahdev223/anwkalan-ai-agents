@@ -1,0 +1,84 @@
+# OFFLINE ONLY: one local volume, no external network or production credentials.
+x-environment: &environment
+  AGENTS_LAB_MODE: "1"
+  AGENTS_NATIVE_LAB: "1"
+  AGENTS_NATIVE_ONLY: "1"
+  AGENTS_LIVE_ENABLED: "0"
+  AGENTS_STATE_DIR: /state
+  AGENTS_MISSION_TENANT: native-compose-lab
+x-common: &common
+  environment: *environment
+  volumes:
+    - native-state:/state
+  network_mode: none
+  read_only: true
+  tmpfs:
+    - /tmp:rw,exec,nosuid,nodev,size=128m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  init: true
+  pids_limit: 96
+  restart: "no"
+  cpus: 0.5
+  mem_limit: 256m
+x-worker: &worker
+  <<: *common
+  environment:
+    <<: *environment
+    AGENTS_LAB_ENGINE_PATH: /engine/src
+  volumes:
+    - native-state:/state
+    - type: bind
+      source: ${ANW_ENGINE_CHECKOUT:?Provide the verified public Engine checkout}
+      target: /engine
+      read_only: true
+      bind:
+        create_host_path: false
+  mem_limit: 512m
+  cpus: 0.75
+services:
+  api:
+    <<: *common
+    build:
+      context: .
+      dockerfile: Dockerfile.native-worker
+      target: control
+    environment:
+      <<: *environment
+      AGENTS_MISSION_TOKEN: ${AGENTS_MISSION_TOKEN:?Set a fresh laboratory token}
+    command: [uvicorn, anwkalan_ai_agents.service_api:app, --host, "127.0.0.1", --port, "8000", --no-access-log]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  coordinator:
+    <<: *common
+    build:
+      context: .
+      dockerfile: Dockerfile.native-worker
+      target: control
+    command: [python, -m, anwkalan_ai_agents.service, coordinator]
+  openai-worker:
+    <<: *worker
+    build:
+      context: .
+      dockerfile: Dockerfile.native-worker
+      target: openai
+    command: [python, -m, anwkalan_ai_agents.service, openai]
+  google-worker:
+    <<: *worker
+    build:
+      context: .
+      dockerfile: Dockerfile.native-worker
+      target: google
+    command: [python, -m, anwkalan_ai_agents.service, google_adk]
+  deepseek-worker:
+    <<: *worker
+    build:
+      context: .
+      dockerfile: Dockerfile.native-worker
+      target: deepseek
+    command: [python, -m, anwkalan_ai_agents.service, deepseek]
+volumes:
+  native-state:
