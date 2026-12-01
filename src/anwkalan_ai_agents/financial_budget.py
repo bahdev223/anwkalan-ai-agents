@@ -6,7 +6,7 @@ An uncertain request retains its full reservation until reconciliation.
 """
 from dataclasses import dataclass
 from uuid import uuid4
-from .missions import MissionStore, MissionConflict, _identifier
+from .missions import MissionStore, MissionConflict, _identifier, _encode
 
 class FundsUnavailable(MissionConflict):
     pass
@@ -110,6 +110,8 @@ class FinancialStore(MissionStore):
             row=self._active(db,lease,self.clock())
             if row["cancel_requested"]:
                 raise FundsUnavailable("Mission cancelled")
+            if row["harness"]!=lease.harness or row["payload"]!=_encode(lease.payload,65536):
+                raise FundsUnavailable("Lease task or route differs from persisted mission")
             limits=db.execute("SELECT * FROM financial_missions WHERE mission_id=?",(lease.mission_id,)).fetchone()
             if limits is None:
                 raise FundsUnavailable("Mission not financially authorized")

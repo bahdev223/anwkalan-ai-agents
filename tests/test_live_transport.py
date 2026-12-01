@@ -89,3 +89,26 @@ def test_truncated_output_settled_not_delivered(tmp_path):
         dispatch_live(s,l,profile=p,call_id="a",task=TASK,env=env,clock=lambda:1000.,
             sender=lambda *a:chat(choices=[{"finish_reason":"length","message":{"content":"partial"}}]))
     assert s.summary(tenant="t")["settled_microusd"]==40
+
+def test_mutated_lease_rejected_before_network(tmp_path):
+    p=profile();s,l,env=prepare(tmp_path,p)
+    l.payload["learner_message"]="Changed after claim"
+    with pytest.raises(FundsUnavailable):
+        dispatch_live(s,l,profile=p,call_id="a",task=l.payload,env=env,clock=lambda:1000.,
+                      sender=lambda *a:pytest.fail("Unexpected network"))
+    assert s.summary(tenant="t")["reserved_microusd"]==0
+
+@pytest.mark.parametrize("status",[302,429,503])
+def test_http_failure_never_redirects_or_retries(monkeypatch,status):
+    from anwkalan_ai_agents.live_transport import post_json
+    calls=[]
+    class Response:
+        def __init__(self):self.status=status
+    class Connection:
+        def __init__(self,*args,**kwargs):pass
+        def request(self,*args,**kwargs):calls.append(args)
+        def getresponse(self):return Response()
+        def close(self):pass
+    monkeypatch.setattr("anwkalan_ai_agents.live_transport.http.client.HTTPSConnection",Connection)
+    with pytest.raises(RuntimeError):post_json("api.openai.com","/v1/chat/completions",{}, {},25)
+    assert len(calls)==1

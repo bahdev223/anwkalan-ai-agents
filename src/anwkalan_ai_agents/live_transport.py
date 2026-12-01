@@ -171,8 +171,8 @@ def dispatch_live(store,lease,*,profile,call_id,task,env=None,clock=time.time,se
     now=clock()
     if not math.isfinite(now) or now>=profile.valid_until:
         raise FundsUnavailable("Model/tariff review expired")
-    # Read the authoritative persisted task rather than trusting arbitrary
-    # replacement text supplied by the transport caller.
+    # Compare against the leased snapshot; reserve also verifies this
+    # snapshot and route against the persisted mission inside its transaction.
     persisted=AgentTask.model_validate(lease.payload)
     task=AgentTask.model_validate(task)
     if task!=persisted:
