@@ -24,11 +24,11 @@ class DispatchUncertain(RuntimeError):
 
 def dispatch_once(store: FinancialStore, lease: Lease, *, call_id: str,
                   input_limit: int, output_limit: int,
-                  transport: BoundedTransport) -> CallReceipt:
+                  transport: BoundedTransport, expected_tariff=None) -> CallReceipt:
     if transport.route != lease.harness:
         raise FundsUnavailable("Transport does not match mission")
     reservation=store.reserve(lease,call_id=call_id,input_limit=input_limit,
-                              output_limit=output_limit)
+                              output_limit=output_limit,expected_tariff=expected_tariff)
     try:
         receipt=transport.invoke(input_limit=input_limit,output_limit=output_limit)
         if not isinstance(receipt,CallReceipt):

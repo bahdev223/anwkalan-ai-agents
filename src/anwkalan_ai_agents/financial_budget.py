@@ -102,7 +102,7 @@ class FinancialStore(MissionStore):
             ELSE c.reserved END),0) FROM financial_calls c JOIN missions m ON m.id=c.mission_id
             WHERE {where}""",args).fetchone()[0]
 
-    def reserve(self,lease,*,call_id,input_limit,output_limit):
+    def reserve(self,lease,*,call_id,input_limit,output_limit,expected_tariff=None):
         call_id=_identifier(call_id)
         i=_int(input_limit,1,1000000)
         o=_int(output_limit,1,100000)
@@ -128,6 +128,8 @@ class FinancialStore(MissionStore):
             if db.execute("SELECT 1 FROM financial_calls WHERE mission_id=? AND status!='settled'",(lease.mission_id,)).fetchone():
                 raise FundsUnavailable("Prior charge not reconciled")
             tariff=Tariff(limits["tariff_revision"],limits["input_rate"],limits["output_rate"])
+            if expected_tariff is not None and tariff!=expected_tariff:
+                raise FundsUnavailable("Tariff differs from approved profile")
             amount=tariff.estimate(i,o)
             tenant_total=self._charged(db,"m.tenant=?",(row["tenant"],))
             mission_total=self._charged(db,"c.mission_id=?",(lease.mission_id,))
