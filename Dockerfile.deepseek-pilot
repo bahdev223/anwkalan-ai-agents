@@ -1,0 +1,8 @@
+FROM python:3.13-slim
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src/ src/
+RUN pip install --no-cache-dir ".[deepseek-lab]" && useradd --uid 10001 --create-home service && mkdir /state && chown service:service /state && chmod 700 /state
+USER service
+ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+CMD ["uvicorn","anwkalan_ai_agents.deepseek_pilot:app","--host","0.0.0.0","--port","8000","--no-access-log","--workers","1"]
